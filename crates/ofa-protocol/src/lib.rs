@@ -80,6 +80,11 @@ pub struct Event {
     /// when you refuse a prompt or press Esc, but it writes a line here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transcript_path: Option<String>,
+    /// The agent's console window, as a number. In Windows Terminal it is
+    /// a hidden window owned by the terminal window showing the session, so
+    /// the app can tell which of several terminal windows to bring forward.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub console_window: Option<u64>,
     #[serde(flatten)]
     pub kind: EventKind,
 }
@@ -198,6 +203,7 @@ mod tests {
             pid: Some(4242),
             title: Some("one-for-all".into()),
             transcript_path: None,
+            console_window: None,
             kind: EventKind::NeedsYou {
                 detail: Some("npm test".into()),
                 request: Some(Request {

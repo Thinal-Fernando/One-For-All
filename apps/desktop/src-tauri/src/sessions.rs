@@ -334,6 +334,16 @@ impl Sessions {
             .and_then(|s| s.pid)
     }
 
+    /// The console window of the session the UI calls `id`.
+    fn console_of(&self, id: &str) -> Option<u64> {
+        let store = self.store.lock().unwrap();
+        store
+            .sessions()
+            .iter()
+            .find(|s| view_id(&s.key) == id)
+            .and_then(|s| s.console_window)
+    }
+
     fn publish(&self, app: &AppHandle) {
         self.release_answered();
         if let Err(err) = app.emit_to(ISLAND, SESSIONS_EVENT, self.views()) {
@@ -365,7 +375,9 @@ pub fn answer_prompt(
 /// window was found.
 #[tauri::command]
 pub fn focus_session(sessions: tauri::State<'_, Sessions>, id: String) -> bool {
-    sessions.pid_of(&id).is_some_and(focus::bring_to_front)
+    let console = sessions.console_of(&id);
+    console.is_some_and(focus::bring_console_to_front)
+        || sessions.pid_of(&id).is_some_and(focus::bring_to_front)
 }
 
 /// Clears a Done, Failed or Lost session from the island once you have
