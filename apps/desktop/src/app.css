@@ -22,6 +22,31 @@ html.settings-window body {
   overflow-y: auto;
 }
 
+/* A slim rounded scrollbar that sits quietly on the dark background and
+   brightens when you reach for it, instead of the boxy Windows default. */
+html.settings-window ::-webkit-scrollbar {
+  width: 12px;
+}
+
+html.settings-window ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html.settings-window ::-webkit-scrollbar-thumb {
+  border: 4px solid transparent;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.16) padding-box;
+}
+
+html.settings-window ::-webkit-scrollbar-thumb:hover {
+  border-width: 3px;
+  background: rgba(255, 255, 255, 0.3) padding-box;
+}
+
+html.settings-window ::-webkit-scrollbar-button {
+  display: none;
+}
+
 html.settings-window #app {
   height: auto;
 }

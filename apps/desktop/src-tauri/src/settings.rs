@@ -190,7 +190,7 @@ fn show_window(app: &AppHandle) -> tauri::Result<()> {
 fn build_window(app: &AppHandle) -> tauri::Result<tauri::WebviewWindow> {
     WebviewWindowBuilder::new(app, SETTINGS, WebviewUrl::App("index.html".into()))
         .title("OFA Settings")
-        .inner_size(420.0, 600.0)
+        .inner_size(520.0, 600.0)
         .resizable(false)
         .maximizable(false)
         .theme(Some(tauri::Theme::Dark))
