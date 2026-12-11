@@ -34,3 +34,10 @@ pub fn agent_pid(_agent_exe: &str) -> Option<u32> {
     }
     Some(parent)
 }
+
+/// The console window of process `pid`. macOS has no equivalent: a
+/// terminal process has a controlling tty, not a window, so there is
+/// nothing to send and the app falls back to the pid.
+pub fn console_window(_pid: u32) -> Option<u64> {
+    None
+}
