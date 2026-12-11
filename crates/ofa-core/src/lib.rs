@@ -68,6 +68,9 @@ pub struct Session {
     pub pid: Option<u32>,
     /// The agent's session log, used to notice a refused prompt or Esc.
     pub transcript: Option<String>,
+    /// The agent's console window, used to find the terminal window that
+    /// shows it.
+    pub console_window: Option<u64>,
     pub state: SessionState,
     /// One short line about what is happening, such as the waiting command.
     pub detail: Option<String>,
@@ -131,6 +134,7 @@ impl Store {
                     title: None,
                     pid: None,
                     transcript: None,
+                    console_window: None,
                     state: SessionState::Idle,
                     detail: None,
                     request: None,
@@ -152,6 +156,9 @@ impl Store {
         }
         if event.transcript_path.is_some() {
             session.transcript = event.transcript_path;
+        }
+        if event.console_window.is_some() {
+            session.console_window = event.console_window;
         }
 
         let mut request = None;
@@ -342,6 +349,7 @@ mod tests {
             pid: None,
             title: None,
             transcript_path: None,
+            console_window: None,
             kind,
         }
     }
@@ -544,6 +552,17 @@ mod tests {
             store.sessions()[0].transcript.as_deref(),
             Some("C:/t/a.jsonl")
         );
+    }
+
+    #[test]
+    fn the_console_window_sticks() {
+        let t = Instant::now();
+        let mut store = Store::new();
+        let mut first = event("a", EventKind::SessionStarted);
+        first.console_window = Some(460_822);
+        store.apply(first, t);
+        store.apply(event("a", working("x")), t);
+        assert_eq!(store.sessions()[0].console_window, Some(460_822));
     }
 
     fn prompt_of(store: &Store, id: &str) -> u64 {

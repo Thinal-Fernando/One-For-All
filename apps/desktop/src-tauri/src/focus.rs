@@ -4,7 +4,10 @@
 //! whatever hosts it. Walking up from the agent finds that host: Windows
 //! Terminal, VS Code, or the Claude desktop app. A classic console window
 //! belongs to the console host, so each step up also checks for that.
-//! Picking the exact tab inside the host isn't possible from outside.
+//! When the hook sent the session's console window, that is followed instead:
+//! one Windows Terminal process draws all its windows, and only the console
+//! says which of them shows the session. Picking the exact tab inside the
+//! host isn't possible from outside.
 
 use std::collections::HashMap;
 
@@ -14,12 +17,37 @@ use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetWindow, GetWindowTextLengthW, GetWindowThreadProcessId, IsIconic,
-    IsWindowVisible, SetForegroundWindow, ShowWindow, GW_OWNER, SW_RESTORE,
+    EnumWindows, GetAncestor, GetWindow, GetWindowTextLengthW, GetWindowThreadProcessId, IsIconic,
+    IsWindow, IsWindowVisible, SetForegroundWindow, ShowWindow, GA_ROOTOWNER, GW_OWNER, SW_RESTORE,
 };
 
 /// How far up from the agent to look for a window.
 const MAX_DEPTH: usize = 6;
+
+/// Brings the window showing a session's console to the front, which picks
+/// the right one among several Windows Terminal windows. Returns whether
+/// one was found.
+pub fn bring_console_to_front(console: u64) -> bool {
+    let console = HWND(console as usize as *mut _);
+    // SAFETY: plain queries on a window handle; they fail harmlessly if the
+    // console has closed and its handle is stale.
+    let window = unsafe {
+        if !IsWindow(Some(console)).as_bool() {
+            return false;
+        }
+        // Windows Terminal's console window is hidden and owned by the
+        // terminal window showing it; a classic console is its own window.
+        let owner = GetAncestor(console, GA_ROOTOWNER);
+        if !owner.is_invalid() && owner != console && IsWindowVisible(owner).as_bool() {
+            owner
+        } else if IsWindowVisible(console).as_bool() {
+            console
+        } else {
+            return false;
+        }
+    };
+    show(window)
+}
 
 /// Brings the window hosting `pid` to the front. Returns whether one was found.
 pub fn bring_to_front(pid: u32) -> bool {
@@ -27,11 +55,13 @@ pub fn bring_to_front(pid: u32) -> bool {
         return false;
     };
     let windows = top_level_windows();
-    let Some(window) = host_window(&processes, &windows, pid) else {
-        return false;
-    };
-    // SAFETY: the handle came from EnumWindows just now; both calls fail
-    // harmlessly if the window has closed since.
+    host_window(&processes, &windows, pid).is_some_and(show)
+}
+
+/// Restores `window` if minimised and brings it to the front.
+fn show(window: HWND) -> bool {
+    // SAFETY: both calls fail harmlessly if the window has closed since it
+    // was found.
     unsafe {
         if IsIconic(window).as_bool() {
             let _ = ShowWindow(window, SW_RESTORE);

@@ -2,11 +2,16 @@
 //!
 //! Claude Code starts hooks directly, so the parent is normally claude.exe.
 //! If something sits in between (a shell, a wrapper), walk up a few levels
-//! to find it. The app watches this process to notice a closed terminal.
+//! to find it. The app watches this process to notice a closed terminal,
+//! and uses its console window to find the terminal window showing it.
 
 use std::collections::HashMap;
 
 use windows::Win32::Foundation::CloseHandle;
+use windows::Win32::System::Console::{
+    AttachConsole, FreeConsole, GetConsoleWindow, GetStdHandle, SetStdHandle, STD_ERROR_HANDLE,
+    STD_INPUT_HANDLE, STD_OUTPUT_HANDLE,
+};
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
 };
@@ -18,6 +23,41 @@ const MAX_DEPTH: usize = 4;
 pub fn agent_pid(agent_exe: &str) -> Option<u32> {
     let processes = snapshot()?;
     find_agent(&processes, std::process::id(), agent_exe)
+}
+
+/// The console window of process `pid`, as a number, or `None` if it has no
+/// console (like a session in the Claude desktop app).
+///
+/// One Windows Terminal process draws all its windows, so its process alone
+/// can't say which window shows a session. Each session's console has a
+/// hidden window that Windows Terminal parents to the window showing it,
+/// which the app follows when you click the session.
+///
+/// Finding it means briefly joining that console: this helper leaves its
+/// own console, joins the agent's, reads the window, and leaves again. Its
+/// standard handles are pipes to Claude Code and are put back afterwards.
+/// Nothing is written to the console.
+pub fn console_window(pid: u32) -> Option<u64> {
+    let which = [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE];
+    // SAFETY: these calls only change which console this process is
+    // attached to, and the standard handles saved first are restored.
+    unsafe {
+        let saved = which.map(|n| (n, GetStdHandle(n).ok()));
+        let _ = FreeConsole();
+        let window = if AttachConsole(pid).is_ok() {
+            let window = GetConsoleWindow();
+            let _ = FreeConsole();
+            (!window.is_invalid()).then_some(window.0 as usize as u64)
+        } else {
+            None
+        };
+        for (n, handle) in saved {
+            if let Some(handle) = handle {
+                let _ = SetStdHandle(n, handle);
+            }
+        }
+        window
+    }
 }
 
 /// pid -> (parent pid, exe name), for every running process.

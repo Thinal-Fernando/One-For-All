@@ -157,9 +157,11 @@ fn hook() -> Result<(), String> {
     let input: claude::HookInput =
         serde_json::from_str(input).map_err(|err| format!("unexpected hook input: {err}"))?;
     let is_permission_prompt = input.hook_event_name == "PermissionRequest";
-    let Some(event) = claude::to_event(input, process::agent_pid("claude.exe")) else {
+    let pid = process::agent_pid("claude.exe");
+    let Some(mut event) = claude::to_event(input, pid) else {
         return Ok(());
     };
+    event.console_window = pid.and_then(process::console_window);
     if !is_permission_prompt {
         return client::send(&event);
     }

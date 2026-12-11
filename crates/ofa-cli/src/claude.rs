@@ -93,6 +93,7 @@ pub fn to_event(input: HookInput, pid: Option<u32>) -> Option<Event> {
         pid,
         title: input.cwd.as_deref().and_then(folder_name),
         transcript_path: input.transcript_path,
+        console_window: None,
         kind,
     })
 }
