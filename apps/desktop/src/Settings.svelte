@@ -311,7 +311,7 @@
   }
 
   .size input {
-    width: 170px;
+    width: 240px;
     accent-color: #5b8cff;
   }
 
